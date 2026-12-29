@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Convolution layers - Toy docs</title></head>
+<body>
+  <nav><ul><li><a href="#">Site menu</a></li></ul></nav>
+  <div role="main">
+    <section>
+      <h1>Convolution layers<a class="headerlink" href="#x">¶</a></h1>
+      <p>A convolution slides a kernel of size <span class="katex"><span class="katex-mathml"><math><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">k</span></span> over the input.</p>
+      <section>
+        <h2>Output size<a class="headerlink" href="#y">¶</a></h2>
+        <span class="katex-display"><span class="katex"><span class="katex-mathml"><math><semantics><mi>n</mi><annotation encoding="application/x-tex">n_{out} = \lfloor (n + 2p - k) / s \rfloor + 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">rendered</span></span></span>
+        <ul><li><p>n is the input size</p></li><li><p>s is the stride</p></li></ul>
+        <div class="highlight"><pre>import torch
+layer = torch.nn.Conv2d(1, 1, 3)
+</pre></div>
+        <table><tr><th>Name</th><th>Default</th></tr><tr><td>stride</td><td>1</td></tr></table>
+      </section>
+    </section>
+  </div>
+  <footer><p>Copyright</p></footer>
+</body>
+</html>

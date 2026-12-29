@@ -1,0 +1,328 @@
+{
+ "/concepts [null,null,null,null]": {
+  "concepts": [
+   {
+    "id": "tcp_basics",
+    "name": "TCP Basics",
+    "summary": "TCP is a protocol that delivers a stream of bytes reliably and in order over an unreliable network.",
+    "prerequisites": [],
+    "block_ids": [
+     "b1",
+     "b2",
+     "b3"
+    ]
+   },
+   {
+    "id": "three_way_handshake",
+    "name": "The Three-Way Handshake",
+    "summary": "TCP establishes a connection before sending data using a three-step exchange of SYN, SYN-ACK, and ACK messages.",
+    "prerequisites": [
+     "tcp_basics"
+    ],
+    "block_ids": [
+     "b4",
+     "b5",
+     "b6"
+    ]
+   },
+   {
+    "id": "window_and_throughput",
+    "name": "Window Size and Throughput",
+    "summary": "TCP throughput is limited by the window size of unacknowledged data in flight divided by the round-trip time.",
+    "prerequisites": [
+     "tcp_basics"
+    ],
+    "block_ids": [
+     "b7",
+     "b8",
+     "b9",
+     "b10"
+    ]
+   }
+  ]
+ },
+ "/explain [{\"kind\":\"concept\",\"text\":\"The Three-Way Handshake: TCP establishes a connection before sending data using a three-step exchange of SYN, SYN-ACK, and ACK messages.\",\"block_ids\":[\"b4\",\"b5\",\"b6\"]},null,null,null]": {
+  "title": "How TCP Opens a Connection: The Three-Way Handshake",
+  "summary": "Before sending any data, TCP establishes a reliable connection using a three-step exchange of messages called a handshake to ensure both sides are ready.",
+  "segments": [
+   {
+    "section": "what",
+    "kind": "source",
+    "claim_type": "none",
+    "text": "Before any data is sent, TCP opens a connection with a three-way handshake: the client sends SYN, the server replies with SYN-ACK, and the client answers with ACK.",
+    "refs": [
+     {
+      "block_id": "b5",
+      "quote": "Before any data is sent, TCP opens a connection with a three-way handshake: the client sends SYN, the server replies with SYN-ACK, and the client answers with ACK."
+     }
+    ]
+   },
+   {
+    "section": "why",
+    "kind": "source",
+    "claim_type": "none",
+    "text": "Each side chooses an initial sequence number and must learn that the other side has received it. Two messages cannot confirm both numbers, so a third one is needed.",
+    "refs": [
+     {
+      "block_id": "b6",
+      "quote": "Each side chooses an initial sequence number and must learn that the other side has received it. Two messages cannot confirm both numbers, so a third one is needed."
+     }
+    ]
+   }
+  ],
+  "visualization": {
+   "type": "walkthrough",
+   "from_page": true,
+   "title": "The Three-Way Handshake",
+   "analogy": "A phone call where you say hello, the other person says hello back, and you confirm you heard them.",
+   "parts": [
+    {
+     "id": "client",
+     "label": "Client",
+     "role": "Initiates the connection to the server."
+    },
+    {
+     "id": "server",
+     "label": "Server",
+     "role": "Listens for and accepts connection requests."
+    }
+   ],
+   "steps": [
+    {
+     "title": "SYN",
+     "source": "client",
+     "target": "server",
+     "message": "SYN",
+     "what": "The client sends a SYN message to start the connection.",
+     "why": "To signal the server that it wants to talk and share its starting number.",
+     "without": "The server would not know a client wants to connect.",
+     "state": [
+      {
+       "part": "client",
+       "value": "Sent SYN"
+      },
+      {
+       "part": "server",
+       "value": "Received SYN"
+      }
+     ],
+     "block_id": "b5"
+    },
+    {
+     "title": "SYN-ACK",
+     "source": "server",
+     "target": "client",
+     "message": "SYN-ACK",
+     "what": "The server replies with SYN-ACK to acknowledge the client and share its own starting number.",
+     "why": "To confirm it heard the client and let the client know it is ready.",
+     "without": "The client would not know the server received the request.",
+     "state": [
+      {
+       "part": "server",
+       "value": "Sent SYN-ACK"
+      },
+      {
+       "part": "client",
+       "value": "Received SYN-ACK"
+      }
+     ],
+     "block_id": "b5"
+    },
+    {
+     "title": "ACK",
+     "source": "client",
+     "target": "server",
+     "message": "ACK",
+     "what": "The client answers with ACK to confirm the server's message.",
+     "why": "To complete the handshake so both sides know the connection is established.",
+     "without": "The server would not be sure the client heard its reply.",
+     "state": [
+      {
+       "part": "client",
+       "value": "Connection open"
+      },
+      {
+       "part": "server",
+       "value": "Connection open"
+      }
+     ],
+     "block_id": "b5"
+    }
+   ],
+   "takeaway": "Three messages are needed so both computers can confirm each other's starting numbers before sending data."
+  },
+  "calculations": [],
+  "uncertainties": []
+ },
+ "/quiz [null,null,\"How TCP Opens a Connection: The Three-Way Handshake\",null]": {
+  "questions": [
+   {
+    "type": "multiple_choice",
+    "prompt": "What is the correct sequence of messages exchanged during a TCP three-way handshake?",
+    "choices": [
+     "ACK, SYN, SYN-ACK",
+     "SYN, SYN-ACK, ACK",
+     "SYN, ACK, SYN-ACK",
+     "SYN-ACK, SYN, ACK"
+    ],
+    "correct_index": 1,
+    "numeric_answer": null,
+    "reference_answer": "SYN, SYN-ACK, ACK",
+    "explanation": "The three-way handshake proceeds with the client sending SYN, the server replying with SYN-ACK, and the client answering with ACK.",
+    "refs": [
+     {
+      "block_id": "b5",
+      "quote": "Before any data is sent, TCP opens a connection with a three-way handshake: the client sends SYN, the server replies with SYN-ACK, and the client answers with ACK."
+     }
+    ]
+   },
+   {
+    "type": "short_answer",
+    "prompt": "Why are three messages required in the TCP handshake instead of just two?",
+    "choices": [],
+    "correct_index": null,
+    "numeric_answer": null,
+    "reference_answer": "Each side chooses an initial sequence number and must learn that the other side has received it, which cannot be confirmed with only two messages.",
+    "explanation": "Since both sides choose an initial sequence number and need confirmation that the other received it, two messages are not enough to confirm both numbers, necessitating a third.",
+    "refs": [
+     {
+      "block_id": "b6",
+      "quote": "Each side chooses an initial sequence number and must learn that the other side has received it. Two messages cannot confirm both numbers, so a third one is needed."
+     }
+    ]
+   },
+   {
+    "type": "multiple_choice",
+    "prompt": "What does each side choose at the start of opening a connection?",
+    "choices": [
+     "A window size",
+     "An initial sequence number",
+     "A round-trip time",
+     "A throughput limit"
+    ],
+    "correct_index": 1,
+    "numeric_answer": null,
+    "reference_answer": "An initial sequence number",
+    "explanation": "The text states that each side chooses an initial sequence number as part of establishing the connection.",
+    "refs": [
+     {
+      "block_id": "b6",
+      "quote": "Each side chooses an initial sequence number and must learn that the other side has received it."
+     }
+    ]
+   },
+   {
+    "type": "short_answer",
+    "prompt": "When does the TCP handshake occur relative to sending data?",
+    "choices": [],
+    "correct_index": null,
+    "numeric_answer": null,
+    "reference_answer": "Before any data is sent.",
+    "explanation": "The handshake is the preliminary step performed to open a connection before any actual data transmission begins.",
+    "refs": [
+     {
+      "block_id": "b5",
+      "quote": "Before any data is sent, TCP opens a connection with a three-way handshake: the client sends SYN, the server replies with SYN-ACK, and the client answers with ACK."
+     }
+    ]
+   }
+  ]
+ },
+ "/followup [null,\"Why are two messages not enough?\",null,null]": {
+  "segments": [
+   {
+    "section": "answer",
+    "kind": "source",
+    "claim_type": "none",
+    "text": "Two messages cannot confirm both initial sequence numbers because each side must choose its own number and learn that the other side has received it.",
+    "refs": [
+     {
+      "block_id": "b6",
+      "quote": "Each side chooses an initial sequence number and must learn that the other side has received it. Two messages cannot confirm both numbers, so a third one is needed."
+     }
+    ]
+   },
+   {
+    "section": "answer",
+    "kind": "explanation",
+    "claim_type": "none",
+    "text": "Think of it like a two-way radio check where both people need to acknowledge hearing the other's starting code; one message acknowledges one side, the second acknowledges the other, but you need a final confirmation to ensure both acknowledgments were successfully delivered.",
+    "refs": []
+   }
+  ],
+  "uncertainties": []
+ },
+ "/explain [{\"kind\":\"selection\",\"text\":\"The maximum throughput is therefore throughput = window / RTT, where window is the window size in kilobytes and RTT is the round-trip time in seconds.\",\"block_ids\":[\"b9\"]},null,null,null]": {
+  "title": "TCP Throughput",
+  "summary": "The maximum rate at which data can be sent over TCP depends on the window size and the round-trip time. A larger window allows more data in flight, while a longer round-trip time slows down transmission.",
+  "segments": [
+   {
+    "section": "what",
+    "kind": "source",
+    "claim_type": "none",
+    "text": "The maximum throughput is calculated by dividing the window size by the round-trip time.",
+    "refs": [
+     {
+      "block_id": "b9",
+      "quote": "The maximum throughput is therefore throughput = window / RTT, where window is the window size in kilobytes and RTT is the round-trip time in seconds."
+     }
+    ]
+   },
+   {
+    "section": "why",
+    "kind": "explanation",
+    "claim_type": "none",
+    "text": "Because a sender must wait for an acknowledgement before sending more data, the transmission speed is fundamentally capped by how much data can fit in flight divided by the time it takes for the acknowledgement to return.",
+    "refs": []
+   },
+   {
+    "section": "limitations",
+    "kind": "source",
+    "claim_type": "none",
+    "text": "A long round trip makes a connection slow even when the link itself has plenty of capacity.",
+    "refs": [
+     {
+      "block_id": "b10",
+      "quote": "A long round trip makes a connection slow even when the link itself has plenty of capacity."
+     }
+    ]
+   }
+  ],
+  "visualization": {
+   "type": "formula",
+   "from_page": true,
+   "title": "TCP Throughput",
+   "meaning": "The maximum amount of data that can be transferred per second.",
+   "result_label": "Throughput (KB/s)",
+   "expression": "window / RTT",
+   "variables": [
+    {
+     "name": "window",
+     "label": "Window Size",
+     "meaning": "The amount of unacknowledged data allowed in flight in kilobytes.",
+     "min": 1,
+     "max": 1000,
+     "step": 10,
+     "default": 64
+    },
+    {
+     "name": "RTT",
+     "label": "Round-Trip Time",
+     "meaning": "The time it takes for a packet to travel and an acknowledgement to return in seconds.",
+     "min": 0.001,
+     "max": 2,
+     "step": 0.01,
+     "default": 0.1
+    }
+   ]
+  },
+  "calculations": [
+   {
+    "label": "Example Throughput",
+    "expression": "64 / 0.1",
+    "result": 640
+   }
+  ],
+  "uncertainties": []
+ }
+}

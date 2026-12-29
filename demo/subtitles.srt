@@ -1,0 +1,51 @@
+1
+00:00:00,000 --> 00:00:06,000
+You read it. You read it again. You still don't get it. Meet LearnLayer.
+
+2
+00:00:07,000 --> 00:00:13,000
+Here is a page about how computers connect. It has many new words.
+
+3
+00:00:14,000 --> 00:00:19,000
+Click once. LearnLayer opens next to your page.
+
+4
+00:00:19,000 --> 00:00:27,000
+Press Study this page. It shows you the main ideas, and which one to learn first.
+
+5
+00:00:28,000 --> 00:00:37,000
+Pick a topic. First, you get a short answer. Then you get more detail. Colours show what is from the page.
+
+6
+00:00:38,000 --> 00:00:44,000
+Not sure? Press Show on page. You will see the exact line.
+
+7
+00:00:45,000 --> 00:00:57,000
+Now you can see it. Press Visualize. First, you get a simple example. Then the messages move, one by one. Each step tells you why.
+
+8
+00:00:58,000 --> 00:01:05,000
+Now take a quiz. You see right away if you are correct, and why.
+
+9
+00:01:06,000 --> 00:01:13,000
+Have a question? Just type it. You get an answer about this page.
+
+10
+00:01:14,000 --> 00:01:18,000
+You can see your score, and what to learn next.
+
+11
+00:01:18,000 --> 00:01:26,000
+Stuck on one line? Select it, right-click, and choose Explain with LearnLayer.
+
+12
+00:01:27,000 --> 00:01:36,000
+You can also play with formulas. Move a slider. The answer changes right away.
+
+13
+00:01:37,000 --> 00:01:43,000
+LearnLayer. Read it, see it, and test yourself. Thanks for watching.

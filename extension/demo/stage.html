@@ -1,0 +1,337 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { CHAPTERS, scenes } from "./timeline.mjs";
+const W = 1920, H = 1080, PAGE = [60, 112], PANEL = [1440, 112];
+const ctx = document.querySelector("canvas").getContext("2d");
+const shots = await (await fetch("shots/shots.json")).json();
+const images = {};
+await Promise.all(Object.keys(shots).map((n) => new Promise((ok, no) => {
+  const i = new Image(); i.onload = () => ok(); i.onerror = no; i.src = `shots/${n}.png`; images[n] = i;
+})));
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+// The big side panel used in "focus" scenes: screen position, and how much of the 860px panel fits.
+const CARD = { x: 1040, y: 96, w: 756, h: 920 };
+const S = CARD.w / 420, VIEW = CARD.h / S;
+
+let total = 0;
+for (const scene of scenes) { scene.start = total; total += scene.seconds; }
+
+// Play through the events once, turning them into keyframes on a single clock.
+const tracks = { layout: [], page: [], panel: [], scroll: [], spot: [], cursor: [], click: [], menu: [], open: [], mark: [], confetti: [], caption: [], drag: [] };
+{
+  let at = [760, 640], menuAt = [0, 0], panel = null, layout = "hook", sy = 0, spot = null;
+  const centre = (b) => [b[0] + b[2] / 2, b[1] + b[3] / 2];
+  const toCard = ([x, y]) => [CARD.x + x * S, CARD.y + (y - sy) * S];
+  for (const scene of scenes) {
+    const t0 = scene.start;
+    tracks.layout.push({ t: t0, v: scene.layout });
+    tracks.caption.push({ t: t0, v: scene.caption ?? "" });
+    tracks.mark.push({ t: t0, v: null });
+    layout = scene.layout;
+    spot = null;
+    for (const e of [...(scene.events ?? [])].sort((a, b) => a.t - b.t)) {
+      const t = t0 + e.t;
+      if (e.layout) { layout = e.layout; tracks.layout.push({ t, v: layout }); spot = null; }
+      if (e.caption) tracks.caption.push({ t, v: e.caption });
+      for (const key of ["page", "panel", "menu", "open"]) if (key in e) tracks[key].push({ t, v: e[key] });
+      if (e.panel) panel = e.panel;
+      const boxes = shots[panel]?.box ?? {};
+      // "a+b" spotlights the area covering both.
+      if (e.focus?.includes("+")) {
+        const parts = e.focus.split("+").map((n) => boxes[n]);
+        if (parts.every(Boolean)) {
+          const x = Math.min(...parts.map((p) => p[0])), y = Math.min(...parts.map((p) => p[1]));
+          boxes[e.focus] = [x, y, Math.max(...parts.map((p) => p[0] + p[2])) - x, Math.max(...parts.map((p) => p[1] + p[3])) - y];
+        }
+      }
+      if (e.focus && boxes[e.focus]) {
+        spot = e.focus;
+        const b = boxes[spot];
+        sy = clamp(b[1] + b[3] / 2 - VIEW / 2, 0, Math.max(0, Math.min(860 - VIEW, b[1] - 8)));
+      }
+      tracks.scroll.push({ t, v: [sy] });
+      tracks.spot.push({ t, v: layout === "focus" && spot && boxes[spot] ? boxes[spot] : null });
+      if (e.mark) tracks.mark.push({ t, v: shots.article.box[e.mark] });
+      if (e.cursor) {
+        if (e.cursor === "menu") at = [menuAt[0] + 130, menuAt[1] + 122];
+        else if (e.cursor === "formula-start") { const b = shots.article.box.formula; at = [PAGE[0] + b[0] + 2, PAGE[1] + b[1] + 10]; }
+        else if (e.cursor === "formula-end") { const b = shots.article.box.formula; at = [PAGE[0] + b[0] + b[2] - 30, PAGE[1] + b[1] + b[3] - 10]; }
+        else if (e.cursor === "knob") at = toCard([boxes.slider[0] + boxes.slider[2] * 0.14, centre(boxes.slider)[1]]);
+        else if (typeof e.cursor === "string") at = toCard(centre(boxes[e.cursor]));
+        else at = e.cursor;
+        tracks.cursor.push({ t, v: at });
+      }
+      // While a slider is being dragged the pointer rides its knob.
+      if (e.knob) { at = toCard([boxes.slider[0] + boxes.slider[2] * (0.12 + 0.75 * (Number(panel.split("-")[1]) / 30)), centre(boxes.slider)[1]]); tracks.cursor.push({ t, v: at, fast: true }); }
+      if (e.click) tracks.click.push({ t, v: true });
+      if (e.confetti) tracks.confetti.push({ t, v: true });
+      if (e.drag) tracks.drag.push({ t, v: at });
+      if (e.menu === true) { menuAt = [at[0] + 6, at[1] - 40]; tracks.menu.at(-1).where = menuAt; }
+    }
+  }
+}
+for (const list of Object.values(tracks)) list.sort((a, b) => a.t - b.t);
+
+const last = (list, t) => { let r = -1; while (r + 1 < list.length && list[r + 1].t <= t) r++; return r; };
+const value = (list, t) => list[last(list, t)]?.v;
+/** Value that moves smoothly to each new keyframe over `seconds`. */
+function glide(list, t, seconds, initial) {
+  let v = initial;
+  for (let i = 0; i < list.length && list[i].t <= t; i++) {
+    const until = Math.min(t, list[i + 1]?.t ?? t);
+    const k = list[i].fast ? 1 : ease(clamp((until - list[i].t) / seconds, 0, 1));
+    v = lerp(v, list[i].v, k);
+  }
+  return v;
+}
+
+const box = (x, y, w, h, r, fill) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); };
+const font = (size, weight = 400) => (ctx.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`);
+const text = (s, x, y, size, color, weight = 400, align = "left") => {
+  font(size, weight); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(s, x, y);
+};
+function lines(s, width) {
+  const out = [""];
+  for (const word of s.split(" ")) {
+    const next = out.at(-1) ? `${out.at(-1)} ${word}` : word;
+    if (ctx.measureText(next).width > width && out.at(-1)) out.push(word); else out[out.length - 1] = next;
+  }
+  return out;
+}
+/** Fades and lifts whatever `paint` draws, starting at `from`. */
+function rise(k, from, paint) {
+  const a = ease(clamp((k - from) / 0.6, 0, 1));
+  if (!a) return;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(0, (1 - a) * 28); paint(); ctx.restore();
+}
+
+function background(t) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#1e1b4b"); g.addColorStop(1, "#0f172a");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // Slowly drifting glows keep still moments alive.
+  [[300, 220, "99,102,241"], [1560, 860, "14,165,233"]].forEach(([x, y, c], i) => {
+    const px = x + Math.sin(t / 5 + i * 2) * 140, py = y + Math.cos(t / 6 + i) * 90;
+    const r = ctx.createRadialGradient(px, py, 0, px, py, 520);
+    r.addColorStop(0, `rgba(${c},.22)`); r.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+  });
+}
+
+function pointer(t) {
+  const [px, py] = glide(tracks.cursor, t, 0.7, [760, 640]);
+  const c = last(tracks.click, t);
+  let press = 1;
+  if (c >= 0 && t - tracks.click[c].t < 0.55) {
+    const k = (t - tracks.click[c].t) / 0.55;
+    press = 1 - 0.22 * Math.max(0, 1 - k * 3);
+    for (const d of [0, 0.25]) if (k > d) { ctx.beginPath(); ctx.arc(px, py, 10 + 60 * (k - d), 0, 7); ctx.strokeStyle = `rgba(129,140,248,${1 - k})`; ctx.lineWidth = 6; ctx.stroke(); }
+  }
+  ctx.save(); ctx.translate(px, py); ctx.scale(1.35 * press, 1.35 * press); ctx.beginPath();
+  [[0, 0], [0, 30], [8, 23], [14, 36], [20, 33], [14, 21], [24, 21]].forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
+  ctx.closePath(); ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 8; ctx.fillStyle = "#111"; ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+}
+
+function browser(t, scene) {
+  const k = t - scene.start;
+  // A slow push-in so the shot never sits still.
+  const z = 1 + 0.035 * clamp(k / scene.seconds, 0, 1);
+  ctx.save();
+  ctx.translate(960, 500); ctx.scale(z, z); ctx.translate(-960, -500);
+  ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 50; box(60, 56, 1800, 916, 16, "#fff"); ctx.shadowBlur = 0;
+  box(60, 56, 1800, 56, [16, 16, 0, 0], "#e7e5ef");
+  ["#ff5f57", "#febc2e", "#28c840"].forEach((c, i) => box(82 + i * 26, 76, 15, 15, 8, c));
+  box(180, 66, 720, 36, 18, "#fff"); text("Networking notes  ·  How TCP opens a connection", 204, 85, 18, "#555");
+  box(1762, 66, 36, 36, 8, "#4f46e5"); text("L", 1780, 85, 22, "#fff", 700, "center");
+  const page = value(tracks.page, t);
+  if (page) ctx.drawImage(images[page], ...PAGE, 1380, 860);
+  const mark = value(tracks.mark, t);
+  if (mark) {
+    const m = tracks.mark[last(tracks.mark, t)], a = ease(clamp((t - m.t) / 0.5, 0, 1));
+    ctx.fillStyle = "rgba(250,204,21,.28)";
+    ctx.fillRect(PAGE[0] + mark[0] - 6, PAGE[1] + mark[1], (mark[2] + 12) * a, mark[3]);
+    ctx.beginPath(); ctx.arc(PAGE[0] + mark[0] + mark[2] + 30, PAGE[1] + mark[1] + 10, 24 * a, 0, 7); ctx.fillStyle = "#4f46e5"; ctx.fill();
+    text("?", PAGE[0] + mark[0] + mark[2] + 30, PAGE[1] + mark[1] + 11, 30 * a, "#fff", 700, "center");
+  }
+  const drag = last(tracks.drag, t);
+  if (drag >= 0 && scene.id === "select" && value(tracks.page, t) === "article") {
+    // Selection grows under the pointer.
+    const f = shots.article.box.formula, a = ease(clamp((t - tracks.drag[drag].t) / 0.9, 0, 1));
+    ctx.fillStyle = "rgba(59,130,246,.3)"; ctx.fillRect(PAGE[0] + f[0], PAGE[1] + f[1], f[2] * a, f[3]);
+  }
+  const opened = tracks.open[0]?.t ?? Infinity;
+  const panel = value(tracks.panel, t);
+  if (t >= opened && panel) {
+    const slide = (1 - ease(clamp((t - opened) / 0.7, 0, 1))) * 420;
+    ctx.save(); ctx.beginPath(); ctx.rect(1440, 112, 420, 860); ctx.clip(); ctx.translate(slide, 0);
+    ctx.drawImage(images[panel], ...PANEL, 420, 860);
+    ctx.fillStyle = "#d6d3d1"; ctx.fillRect(1440, 112, 1.5, 860); ctx.restore();
+  }
+  const m = last(tracks.menu, t);
+  if (m >= 0 && tracks.menu[m].v) {
+    const [x, y] = tracks.menu[m].where, a = ease(clamp((t - tracks.menu[m].t) / 0.2, 0, 1));
+    const hover = glide(tracks.cursor, t, 0.7, [760, 640])[1] > y + 95;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.shadowColor = "rgba(0,0,0,.3)"; ctx.shadowBlur = 20; box(x, y, 330, 150, 10, "#fff"); ctx.shadowBlur = 0;
+    text("Copy", x + 20, y + 28, 19, "#222"); text("Search Google for this text", x + 20, y + 66, 19, "#222");
+    ctx.fillStyle = "#e5e5e5"; ctx.fillRect(x + 12, y + 90, 306, 1);
+    if (hover) box(x + 6, y + 100, 318, 42, 8, "#e0e7ff");
+    box(x + 20, y + 111, 20, 20, 5, "#4f46e5"); text("L", x + 30, y + 122, 13, "#fff", 700, "center");
+    text("Explain with LearnLayer", x + 52, y + 122, 19, "#111", 600);
+    ctx.restore();
+  }
+  pointer(t);
+  ctx.restore();
+
+  const caption = value(tracks.caption, t);
+  if (caption) {
+    const since = t - tracks.caption[last(tracks.caption, t)].t;
+    rise(since, 0.2, () => {
+      font(36, 600);
+      const w = ctx.measureText(caption).width + 76;
+      box(960 - w / 2, 990, w, 70, 35, "#4f46e5"); text(caption, 960, 1027, 36, "#fff", 600, "center");
+    });
+  }
+}
+
+function focus(t, scene) {
+  const k = t - scene.start;
+  // Chapter trail.
+  let x = 110;
+  CHAPTERS.forEach((name, i) => {
+    font(21, 600);
+    const w = ctx.measureText(name).width + 30, on = i === scene.chapter;
+    box(x, 90, w, 44, 22, on ? "#6366f1" : "rgba(255,255,255,.08)");
+    text(name, x + w / 2, 113, 21, on ? "#fff" : i < scene.chapter ? "#c7d2fe" : "#94a3b8", 600, "center");
+    x += w + 10;
+  });
+  rise(k, 0.1, () => {
+    font(68, 700);
+    lines(scene.head, 840).forEach((line, i) => text(line, 110, 310 + i * 84, 68, "#fff", 700));
+  });
+  scene.bullets.forEach(([at, label], i) => rise(k, at, () => {
+    const y = 530 + i * 100;
+    box(110, y - 34, 820, 68, 18, "rgba(255,255,255,.07)");
+    box(126, y - 19, 38, 38, 19, "#6366f1"); text(String(i + 1), 145, y + 1, 22, "#fff", 700, "center");
+    text(label, 188, y + 1, 34, "#e0e7ff", 500);
+  }));
+
+  const enter = tracks.layout[last(tracks.layout, t)].t;
+  const slide = (1 - ease(clamp((t - enter) / 0.5, 0, 1))) * 120;
+  const panel = value(tracks.panel, t);
+  const [sy] = glide(tracks.scroll, t, 0.8, [0]);
+  ctx.save(); ctx.translate(slide, 0);
+  ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 60; box(CARD.x - 10, CARD.y - 10, CARD.w + 20, CARD.h + 20, 28, "#e7e5ef"); ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.roundRect(CARD.x, CARD.y, CARD.w, CARD.h, 20); ctx.clip();
+  ctx.fillStyle = "#fafaf9"; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h);
+  if (panel) ctx.drawImage(images[panel], 0, sy * 2, 840, VIEW * 2, CARD.x, CARD.y, CARD.w, CARD.h);
+  // Spotlight: dim everything except the thing being talked about.
+  const s = last(tracks.spot, t);
+  const target = tracks.spot[s]?.v;
+  if (target) {
+    let from = s; while (from > 0 && String(tracks.spot[from - 1].v) === String(target)) from--;
+    const [bx, by, bw, bh] = target;
+    ctx.globalAlpha = ease(clamp((t - tracks.spot[from].t - 0.25) / 0.35, 0, 1));
+    const r = [CARD.x + bx * S - 8, CARD.y + (by - sy) * S - 8, bw * S + 16, bh * S + 16];
+    ctx.beginPath(); ctx.rect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.roundRect(...r, 16);
+    ctx.fillStyle = "rgba(15,23,42,.30)"; ctx.fill("evenodd");
+    ctx.beginPath(); ctx.roundRect(...r, 16); ctx.strokeStyle = "#6366f1"; ctx.lineWidth = 4 + Math.sin(t * 4) * 1.2; ctx.stroke();
+  }
+  ctx.restore();
+  pointer(t);
+
+  const c = last(tracks.confetti, t);
+  if (c >= 0 && scene.id === "quiz") {
+    const age = t - tracks.confetti[c].t;
+    if (age < 1.6) {
+      const [cx, cy] = glide(tracks.cursor, t, 0.7, [0, 0]);
+      for (let i = 0; i < 70; i++) {
+        const a = i * 2.4, speed = 160 + (i % 9) * 45;
+        ctx.save(); ctx.globalAlpha = clamp(1.6 - age, 0, 1);
+        ctx.translate(cx + Math.cos(a) * speed * age, cy + Math.sin(a) * speed * age + 420 * age * age - 120 * age); ctx.rotate(a + age * 7);
+        ctx.fillStyle = ["#6366f1", "#22c55e", "#facc15", "#38bdf8", "#f472b6"][i % 5]; ctx.fillRect(-7, -4, 14, 8); ctx.restore();
+      }
+    }
+  }
+}
+
+function logo(k, y) {
+  rise(k, 0, () => { box(900, y - 60, 120, 120, 30, "#6366f1"); text("L", 960, y + 3, 74, "#fff", 700, "center"); });
+}
+function hook(k) {
+  const words = [["You read it.", 0.3], ["You read it again.", 1.6], ["You still don't get it.", 3.1]];
+  if (k < 5.2) words.forEach(([s, at], i) => rise(k, at, () => text(s, 960, 400 + i * 120, i === 2 ? 84 : 68, i === 2 ? "#fff" : "#a5b4fc", 700, "center")));
+  else {
+    const j = k - 5.2;
+    logo(j, 330);
+    rise(j, 0.3, () => text("LearnLayer", 960, 520, 124, "#fff", 700, "center"));
+    rise(j, 0.8, () => text("Turn any technical page into a lesson", 960, 640, 46, "#c7d2fe", 400, "center"));
+  }
+}
+function outro(k) {
+  logo(k - 0.1, 290);
+  rise(k, 0.4, () => text("LearnLayer", 960, 470, 112, "#fff", 700, "center"));
+  ["Understand it.", "See it.", "Test it."].forEach((s, i) => rise(k, 1.4 + i * 0.9, () => {
+    box(420 + i * 370, 580, 340, 90, 45, "rgba(255,255,255,.1)"); text(s, 590 + i * 370, 627, 40, "#fff", 600, "center");
+  }));
+  rise(k, 4.5, () => text("A Chrome extension for technical docs, papers and articles", 960, 770, 34, "#a5b4fc", 400, "center"));
+  rise(k, 5.5, () => text("AI can make mistakes: check important details against the source", 960, 960, 24, "#94a3b8", 400, "center"));
+}
+
+// Moments where the picture changes completely get a coloured wipe.
+const wipes = [...scenes.slice(1).filter((s, i) => !(s.layout === "focus" && scenes[i].layout === "focus")).map((s) => s.start),
+  ...tracks.layout.map((l) => l.t).filter((t) => !scenes.some((s) => s.start === t))];
+
+function draw(t) {
+  const scene = scenes.findLast((s) => s.start <= t) ?? scenes[0];
+  const k = t - scene.start;
+  const layout = value(tracks.layout, t);
+  background(t);
+  if (layout === "hook") hook(k * scene.stretch);
+  else if (layout === "end") outro(k * scene.stretch);
+  else if (layout === "browser") browser(t, scene);
+  else focus(t, scene);
+  for (const at of wipes) {
+    const d = (t - at) / 0.32; // -1..1 around the cut
+    if (Math.abs(d) >= 1) continue;
+    const x = d < 0 ? -W * 1.3 + W * 1.3 * ease(d + 1) : W * 1.3 * ease(d);
+    ctx.save(); ctx.translate(x, 0); ctx.transform(1, 0, -0.18, 1, 100, 0);
+    ctx.fillStyle = "#4f46e5"; ctx.fillRect(-180, 0, W + 360, H); ctx.restore();
+  }
+  box(0, H - 6, (W * t) / total, 6, 0, "#818cf8");
+}
+
+window.draw = draw;
+window.total = total;
+// Encodes the video frame by frame, so no frame can be skipped however slow the computer is.
+window.record = async () => {
+  const FPS = 30, canvas = document.querySelector("canvas"), parts = [], sizes = [], keys = [];
+  let description, failed;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+      parts.push(d); sizes.push(d.length); keys.push(chunk.type === "key");
+      if (meta.decoderConfig?.description) description = Array.from(new Uint8Array(meta.decoderConfig.description));
+    },
+    error: (e) => (failed = e),
+  });
+  encoder.configure({ codec: "avc1.640028", width: canvas.width, height: canvas.height, framerate: FPS, bitrate: 8_000_000, avc: { format: "avc" } });
+  const count = Math.round(total * FPS);
+  for (let i = 0; i < count; i++) {
+    draw(i / FPS);
+    const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+    encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
+    frame.close();
+    while (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 5));
+    if (failed) throw failed;
+  }
+  await encoder.flush();
+  await fetch("save", { method: "POST", body: new Blob(parts) });
+  return { sizes, keys, description, fps: FPS, width: canvas.width, height: canvas.height };
+};
+
+window.ready = true;
+</script>

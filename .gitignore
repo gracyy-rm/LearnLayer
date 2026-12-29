@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-e2e/
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.tsbuildinfo
+test-results/
+
+# rendered videos and demo working files (too large for Git)
+*.mp4
+extension/demo/shots/
+extension/dist-*/

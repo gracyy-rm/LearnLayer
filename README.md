@@ -1,6 +1,6 @@
 # LearnLayer
 
-A Chrome extension that turns the technical page you're reading into source-linked explanations, interactive visualizations and quizzes. See [docs/SPEC.md](docs/SPEC.md) for the design.
+A Chrome extension that turns the technical page you're reading into source-linked explanations, interactive visualizations and quizzes.
 
 ## Demo
 

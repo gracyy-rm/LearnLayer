@@ -2,6 +2,12 @@
 
 A Chrome extension that turns the technical page you're reading into source-linked explanations, interactive visualizations and quizzes. See [docs/SPEC.md](docs/SPEC.md) for the design.
 
+## Demo
+
+[![Watch the LearnLayer demo on YouTube](demo/thumbnail.png)](https://www.youtube.com/watch?v=o7YuD8uta50)
+
+[Watch the demo on YouTube](https://www.youtube.com/watch?v=o7YuD8uta50)
+
 ## Setup (Windows, PowerShell)
 
 Needs Python 3.12, Node 22 and Chrome 120 or newer. Run these from the project folder.
